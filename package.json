@@ -1,0 +1,16 @@
+{
+  "name": "grani-miniapp",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Грань — Telegram-бот и мини-апп: 3D-тренажёр по стереометрии (задание 14 ЕГЭ)",
+  "scripts": {
+    "login": "tgcloud login",
+    "deploy": "tgcloud push",
+    "status": "tgcloud status",
+    "preview": "python3 -m http.server 8777 --directory public"
+  },
+  "devDependencies": {
+    "@tgcloud/cli": "^0.3.0"
+  }
+}

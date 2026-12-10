@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Грань — стереометрия</title>
+  <meta name="description" content="Интерактивный 3D-тренажёр по стереометрии: фигуры, сечения, задание 14 ЕГЭ.">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.js",
+        "three/addons/": "./vendor/three/addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <section id="tab-course" class="tab"></section>
+    <section id="tab-sandbox" class="tab" hidden></section>
+    <section id="tab-ege" class="tab" hidden></section>
+    <section id="tab-profile" class="tab" hidden></section>
+
+    <nav class="tabbar" id="tabbar">
+      <button data-tab="course" class="active">
+        <svg viewBox="0 0 24 24"><path d="M4 19c3 0 3-4 6-4s3 4 6 4M6 9a2 2 0 1 0 0-.01M17 3v8M17 3l4 2-4 2"/></svg>
+        <span>Курс</span>
+      </button>
+      <button data-tab="sandbox">
+        <svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg>
+        <span>3D-лаба</span>
+      </button>
+      <button data-tab="ege">
+        <svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5zM9 10h6M9 14h6M9 18h3"/></svg>
+        <span>ЕГЭ №14</span>
+      </button>
+      <button data-tab="profile">
+        <svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6"/></svg>
+        <span>Профиль</span>
+      </button>
+    </nav>
+  </div>
+
+  <div id="lesson" class="overlay" hidden></div>
+  <div id="toast" class="toast" hidden></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  // Конфиг Telegram Serverless: https://core.telegram.org/bots/serverless
+  "$schema": "./node_modules/@tgcloud/cli/schema/tgcloud.json",
+  "static": {
+    // Папка с мини-аппом. Сборка не нужна — это готовые HTML/JS/CSS.
+    "source": "public",
+    "spa": false
+  }
+}
