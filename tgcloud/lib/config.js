@@ -1,6 +1,6 @@
 // После первого `npx tgcloud push` CLI напечатает адрес мини-аппа вида https://app<id>.tgcloud.ai/
 // Вставь его сюда и сделай push ещё раз.
-export const APP_URL = 'https://appXXXXXXXX.tgcloud.ai/';
+export const APP_URL = 'https://tokio42.github.io/grani/';
 
 export const APP_NAME = 'Грань';
 
