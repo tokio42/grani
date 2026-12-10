@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 // Геометрия: фигуры, точки, сечения, измерения. Координаты математические, ось z вверх.
 
 export const vec = {
@@ -16,11 +17,11 @@ const EPS = 1e-7;
 const S3 = Math.sqrt(3);
 
 export const FIGURES = {
-  cube: { name: 'Куб', params: { a: 4 }, labels: { a: 'Ребро' } },
+  cube: { name: 'Куб', params: { a: 4 }, labels: { a: 'edge' } },
   box: { name: 'Параллелепипед', params: { a: 3, b: 4, c: 5 }, labels: { a: 'AB', b: 'AD', c: 'AA₁' } },
-  prism3: { name: 'Призма', params: { a: 4, h: 5 }, labels: { a: 'Сторона основания', h: 'Высота' } },
-  pyramid4: { name: 'Пирамида SABCD', params: { a: 4, h: 4 }, labels: { a: 'Сторона основания', h: 'Высота' } },
-  pyramid3: { name: 'Пирамида SABC', params: { a: 4, h: 4 }, labels: { a: 'Сторона основания', h: 'Высота' } },
+  prism3: { name: 'Призма', params: { a: 4, h: 5 }, labels: { a: 'base', h: 'height' } },
+  pyramid4: { name: 'Пирамида SABCD', params: { a: 4, h: 4 }, labels: { a: 'base', h: 'height' } },
+  pyramid3: { name: 'Пирамида SABC', params: { a: 4, h: 4 }, labels: { a: 'base', h: 'height' } },
 };
 
 // Возвращает { type, verts: {имя: [x,y,z]}, edges: [[u,v]], faces: [[...имена]] }
@@ -80,7 +81,7 @@ export function pointLabel(ref) {
   if (!ref.includes(':')) return sub(ref);
   if (ref.startsWith('mid:')) {
     const [u, v] = ref.slice(4).split('-');
-    return 'сер. ' + sub(u) + sub(v);
+    return t('g.midShort') + sub(u) + sub(v);
   }
   return sub(ref);
 }
@@ -137,37 +138,36 @@ const parallel = (a, b) => vec.len(vec.cross(vec.norm(a), vec.norm(b))) < 1e-6;
 // Название многоугольника по-русски
 export function classifyPolygon(pts) {
   const n = pts.length;
-  if (n < 3) return 'нет сечения';
+  if (n < 3) return t('poly.none');
   const sides = pts.map((p, i) => vec.sub(pts[(i + 1) % n], p));
   const L = sides.map(vec.len);
   const allEq = L.every((l) => near(l, L[0]));
   const rightAt = (i) => Math.abs(vec.dot(sides[i], sides[(i + 1) % n])) < 1e-6 * L[i] * L[(i + 1) % n];
   if (n === 3) {
-    if (allEq) return 'правильный треугольник';
-    if ([0, 1, 2].some(rightAt)) return 'прямоугольный треугольник';
-    if (near(L[0], L[1]) || near(L[1], L[2]) || near(L[0], L[2])) return 'равнобедренный треугольник';
-    return 'треугольник';
+    if (allEq) return t('poly.triReg');
+    if ([0, 1, 2].some(rightAt)) return t('poly.triRight');
+    if (near(L[0], L[1]) || near(L[1], L[2]) || near(L[0], L[2])) return t('poly.triIso');
+    return t('poly.tri');
   }
   if (n === 4) {
     const p02 = parallel(sides[0], sides[2]), p13 = parallel(sides[1], sides[3]);
     if (p02 && p13) {
       const right = rightAt(0);
-      if (right && allEq) return 'квадрат';
-      if (right) return 'прямоугольник';
-      if (allEq) return 'ромб';
-      return 'параллелограмм';
+      if (right && allEq) return t('poly.square');
+      if (right) return t('poly.rect');
+      if (allEq) return t('poly.rhombus');
+      return t('poly.parallelogram');
     }
     if (p02 || p13) {
       const legs = p02 ? [L[1], L[3]] : [L[0], L[2]];
-      return near(legs[0], legs[1]) ? 'равнобедренная трапеция' : 'трапеция';
+      return near(legs[0], legs[1]) ? t('poly.trapIso') : t('poly.trap');
     }
-    return 'четырёхугольник';
+    return t('poly.quad');
   }
-  const names = { 5: 'пятиугольник', 6: 'шестиугольник' };
-  const base = names[n] || `${n}-угольник`;
+  const base = n === 5 || n === 6 ? t('poly.' + n) : t('poly.n', { n });
   if (allEq) {
     const ang = (i) => vec.dot(vec.norm(sides[i]), vec.norm(sides[(i + 1) % n]));
-    if (pts.every((_, i) => near(ang(i), ang(0)))) return 'правильный ' + base;
+    if (pts.every((_, i) => near(ang(i), ang(0)))) return t('poly.regular', { x: base });
   }
   return base;
 }
@@ -246,14 +246,14 @@ export const edgeName = (u, v) => (vertexRank(u) <= vertexRank(v) ? sub1(u) + su
 // «K — середина ребра AB», «L лежит на ребре BC, BL : LC = 1 : 2»
 export function describePoint(fig, p, name) {
   const loc = locate(fig, p);
-  if (loc.kind === 'vertex') return `${sub1(name)} — вершина`;
+  if (loc.kind === 'vertex') return t('g.vertex', { p: sub1(name) });
   if (loc.kind !== 'edge') return `${sub1(name)}`;
-  const { u, v, t } = loc;
+  const { u, v, t: k } = loc;
   const e = sub1(u) + sub1(v);
-  if (Math.abs(t - 0.5) < 1e-6) return `${sub1(name)} — середина ребра ${e}`;
-  const fr = fraction(t);
-  const ratio = fr ? `${fr[0]} : ${fr[1] - fr[0]}` : `${fmtDecimal(t)} : ${fmtDecimal(1 - t)}`;
-  return `${sub1(name)} на ребре ${e}, ${sub1(u)}${sub1(name)} : ${sub1(name)}${sub1(v)} = ${ratio}`;
+  if (Math.abs(k - 0.5) < 1e-6) return t('g.mid', { p: sub1(name), e });
+  const fr = fraction(k);
+  const ratio = fr ? `${fr[0]} : ${fr[1] - fr[0]}` : `${fmtDecimal(k)} : ${fmtDecimal(1 - k)}`;
+  return t('g.onEdge', { p: sub1(name), e, r: `${sub1(u)}${sub1(name)} : ${sub1(name)}${sub1(v)} = ${ratio}` });
 }
 
 export const faceName = (f) => f.map(sub1).join('');
@@ -325,10 +325,6 @@ export function buildConstruction(fig, refs) {
 
   const intro = P.map((p, i) => describePoint(fig, p, initNames[i]));
   const s1 = sub1;
-  const where = (p) => {
-    const loc = locate(fig, p);
-    return loc.kind === 'edge' ? `на ребре ${s1(loc.u)}${s1(loc.v)}` : loc.kind === 'vertex' ? 'в вершине' : '';
-  };
 
   // плоскость совпадает с гранью
   const same = faces.find((F) => vec.len(vec.cross(F.pl.n, plane.n)) < 1e-9 && onFace(P[0], F));
@@ -338,7 +334,7 @@ export function buildConstruction(fig, refs) {
     poly.forEach((p) => addKnown(p));
     return {
       intro, poly, names: initNames,
-      steps: [{ rule: 'Плоскость совпадает с гранью', text: `Все три точки лежат в грани ${same.name}, значит сечение — сама эта грань: ${polyNames()}.`, draw: { sides, aux: [], points: [] } }],
+      steps: [{ rule: t('c.sameRule'), text: t('c.sameText', { f: same.name, poly: polyNames() }), draw: { sides, aux: [], points: [] } }],
     };
   }
 
@@ -364,12 +360,12 @@ export function buildConstruction(fig, refs) {
     const vs = [], es = [];
     for (const n of d.newPts) {
       const loc = locate(fig, known.find((k) => k.name === n).p);
-      if (loc.kind === 'vertex') vs.push(s1(n)); else es.push(`ребро ${s1(loc.u)}${s1(loc.v)} в точке ${s1(n)}`);
+      if (loc.kind === 'vertex') vs.push(s1(n)); else es.push(t('c.edgeAt', { e: `${s1(loc.u)}${s1(loc.v)}`, p: s1(n) }));
     }
     const parts = [];
-    if (vs.length) parts.push(`проходит через ${vs.length > 1 ? 'вершины' : 'вершину'} ${vs.join(' и ')}`);
-    if (es.length) parts.push(`пересекает ${es.join(' и ')}`);
-    return ` Она ${parts.join(' и ')}.`;
+    if (vs.length) parts.push(t(vs.length > 1 ? 'c.passVn' : 'c.passV1', { v: vs.join(t('c.and')) }));
+    if (es.length) parts.push(t('c.crosses', { x: es.join(t('c.and')) }));
+    return t('c.it', { x: parts.join(t('c.and')) });
   };
 
   for (let guard = 0; guard < 40 && sides.some((s) => !s.drawn); guard++) {
@@ -384,10 +380,10 @@ export function buildConstruction(fig, refs) {
       const d = markSide(s);
       const direct = d.newPts.length === 0;
       steps.push({
-        rule: 'Соединяем точки одной грани',
+        rule: t('c.connectRule'),
         text: direct
-          ? `Точки ${s1(k1.name)} и ${s1(k2.name)} лежат в одной грани ${F.name}. Соединяем их: ${d.label} — сторона сечения.`
-          : `Точки ${s1(k1.name)} и ${s1(k2.name)} лежат в грани ${F.name}. Проводим через них прямую.${newPtsText(d, s)} ${d.label} — сторона сечения.`,
+          ? t('c.connectDirect', { a: s1(k1.name), b: s1(k2.name), f: F.name, s: d.label })
+          : t('c.connectLine', { a: s1(k1.name), b: s1(k2.name), f: F.name, np: newPtsText(d), s: d.label }),
         draw: d,
       });
       done = true;
@@ -406,8 +402,8 @@ export function buildConstruction(fig, refs) {
       const gl = s1(nameOf(sg.a)) + s1(nameOf(sg.b));
       const d = markSide(s);
       steps.push({
-        rule: 'Параллельные грани',
-        text: `Грани ${F.name} и ${G.name} параллельны, поэтому секущая плоскость пересекает их по параллельным отрезкам. В грани ${F.name} известна точка ${s1(ks[0].name)}: проводим через неё прямую, параллельную ${gl}.${newPtsText(d, s)} ${d.label} — сторона сечения.`,
+        rule: t('c.parRule'),
+        text: t('c.parText', { f: F.name, g: G.name, m: s1(ks[0].name), gl, np: newPtsText(d), s: d.label }),
         draw: d,
       });
       done = true;
@@ -438,8 +434,8 @@ export function buildConstruction(fig, refs) {
             const el = edgeName(u, v);
             const d = markSide(s);
             steps.push({
-              rule: 'Плоскость параллельна прямой',
-              text: `Сторона ${shl} параллельна ребру ${el}: они лежат в одной грани ${H.name} и не пересекаются. Значит, секущая плоскость параллельна прямой ${el}. Грань ${F.name} проходит через ${el}, поэтому пересекает секущую плоскость по прямой, параллельной ${el}. Проводим её через точку ${s1(M.name)}.${newPtsText(d)} ${d.label} — сторона сечения.`,
+              rule: t('c.plRule'),
+              text: t('c.plText', { sh: shl, e: el, h: H.name, f: F.name, m: s1(M.name), np: newPtsText(d), s: d.label }),
               draw: d,
             });
             done = true;
@@ -458,8 +454,8 @@ export function buildConstruction(fig, refs) {
           auxLines.push([far(sh.a, sh.b), X], [far(fig.verts[u], fig.verts[v]), X], [M.p, X]);
           const d = markSide(s, { aux: auxLines, points: xKnown ? [] : [{ p: X, name: xName, aux: true }] });
           steps.push({
-            rule: 'Метод следов',
-            text: `Продолжим сторону ${shl} и ребро ${el} — они лежат в одной грани ${H.name} — до пересечения: ${s1(xName)} = ${shl} ∩ ${el}. Точка ${s1(xName)} лежит и в секущей плоскости, и в плоскости грани ${F.name}. В этой грани уже есть точка ${s1(M.name)}: проводим прямую ${s1(M.name)}${s1(xName)}.${newPtsText(d, s)} ${d.label} — сторона сечения.`,
+            rule: t('c.traceRule'),
+            text: t('c.traceText', { sh: shl, e: el, h: H.name, x: s1(xName), f: F.name, m: s1(M.name), np: newPtsText(d), s: d.label }),
             draw: d,
           });
           done = true;
@@ -471,13 +467,13 @@ export function buildConstruction(fig, refs) {
     // 4. запасной вариант
     const s = sides.find((x) => !x.drawn);
     const d = markSide(s);
-    steps.push({ rule: 'Достраиваем', text: `Оставшаяся сторона сечения — ${d.label}.`, draw: d });
+    steps.push({ rule: t('c.restRule'), text: t('c.restText', { s: d.label }), draw: d });
   }
   const start = Math.max(0, poly.findIndex((p) => vec.dist(p, P[0]) < 1e-6));
   const names = [...poly.slice(start), ...poly.slice(0, start)].map((p) => s1(nameOf(p))).join('');
   steps.push({
-    rule: 'Готово',
-    text: `${cap(classifyPolygon(poly))} ${names} — искомое сечение.`,
+    rule: t('c.doneRule'),
+    text: t('c.doneText', { poly: cap(classifyPolygon(poly)), names }),
     draw: { sides: [], aux: [], points: [], fill: true },
   });
   return { intro, steps, poly, names: initNames };
@@ -491,7 +487,7 @@ export function fmtDecimal(v, digits = 2) {
 // Разбор ответа пользователя: "4√6", "3√3/2", "2,4", "12/5", "sqrt(2)/2"
 export function parseAnswer(str) {
   let s = String(str).trim().toLowerCase().replace(/,/g, '.').replace(/\s+/g, '')
-    .replace(/sqrt|корень|кор/g, '√').replace(/[×·]/g, '*').replace(/[−–]/g, '-');
+    .replace(/sqrt|корень|корінь|кор/g, '√').replace(/[×·]/g, '*').replace(/[−–]/g, '-');
   if (!s || !/^[0-9.+\-*/()√]+$/.test(s)) return NaN;
   s = s.replace(/√(\d+(\.\d+)?)/g, 'Math.sqrt($1)').replace(/√\(/g, 'Math.sqrt(');
   if (s.includes('√')) return NaN;

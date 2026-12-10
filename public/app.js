@@ -1,10 +1,14 @@
 import { Viewer } from './viewer.js';
-import { MODULES, PROBLEMS } from './content.js';
+import * as CONTENT_RU from './content.js';
+import * as CONTENT_UK from './content.uk.js';
+import { t, lang, LANGS, setLang } from './i18n.js';
 import {
   FIGURES, makeFigure, resolvePoint, planeFrom3, sectionPolygon, polygonArea, polygonPerimeter,
   classifyPolygon, distPointPlane, niceNumber, answersMatch, pointLabel, vec,
   buildConstruction, nameRefs, describePoint, sub1,
 } from './geometry.js';
+
+const { MODULES, PROBLEMS } = lang === 'uk' ? CONTENT_UK : CONTENT_RU;
 
 // Рисует построение сечения: шаги 0..upto; текущий шаг выделен акцентом
 function drawConstruction(viewer, cons, upto) {
@@ -25,13 +29,13 @@ function consCardHtml(cons, i, { prevId, nextId, closeId } = {}) {
   const last = i === cons.steps.length - 1;
   return `
     <div class="cons">
-      <div class="cons-head"><span class="badge">Шаг ${i + 1} из ${cons.steps.length}</span><b>${esc(st.rule)}</b></div>
+      <div class="cons-head"><span class="badge">${t('cons.step', { i: i + 1, n: cons.steps.length })}</span><b>${esc(st.rule)}</b></div>
       <p>${esc(st.text)}</p>
       <div class="cons-nav">
-        ${prevId ? `<button class="btn ghost" id="${prevId}" ${i === 0 ? 'disabled' : ''}>Назад</button>` : ''}
-        ${nextId ? `<button class="btn" id="${nextId}" ${last ? 'disabled' : ''}>${last ? 'Готово' : 'Дальше'}</button>` : ''}
+        ${prevId ? `<button class="btn ghost" id="${prevId}" ${i === 0 ? 'disabled' : ''}>${t('back')}</button>` : ''}
+        ${nextId ? `<button class="btn" id="${nextId}" ${last ? 'disabled' : ''}>${last ? t('done') : t('next')}</button>` : ''}
       </div>
-      ${closeId ? `<button class="link-btn" id="${closeId}">Закрыть построение</button>` : ''}
+      ${closeId ? `<button class="link-btn" id="${closeId}">${t('cons.close')}</button>` : ''}
     </div>`;
 }
 
@@ -123,12 +127,27 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let toastTimer;
 function toast(text) {
-  const t = $('#toast');
-  t.textContent = text;
-  t.hidden = false;
+  const box = $('#toast');
+  box.textContent = text;
+  box.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (t.hidden = true), 2200);
+  toastTimer = setTimeout(() => (box.hidden = true), 2200);
 }
+// Переключатель языка: RU / UA
+function langSwitchHtml() {
+  return `<div class="seg lang-seg">${Object.entries(LANGS).map(([k, name]) =>
+    `<button data-lang="${k}" class="${k === lang ? 'active' : ''}">${name}</button>`).join('')}</div>`;
+}
+function bindLangSwitch(root) {
+  root.querySelectorAll('[data-lang]').forEach((b) => (b.onclick = () => { haptic.tap(); setLang(b.dataset.lang); }));
+}
+// Подписи вкладок и заголовок страницы
+document.title = t('doc.title');
+for (const [tab, key] of [['course', 'tab.course'], ['sandbox', 'tab.lab'], ['ege', 'tab.ege'], ['profile', 'tab.profile']]) {
+  const span = document.querySelector(`#tabbar [data-tab="${tab}"] span`);
+  if (span) span.textContent = t(key);
+}
+
 const allLessons = MODULES.flatMap((m) => m.lessons.map((l) => ({ ...l, module: m })));
 
 const ICONS = {
@@ -172,28 +191,29 @@ function renderCourse() {
   const next = nextLesson();
   const allDone = done === allLessons.length;
   el.innerHTML = `
+    <div class="lang-top">${langSwitchHtml()}</div>
     <div class="card hero">
       <svg class="art" viewBox="0 0 120 120" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round">
         <path d="M60 14l38 20v44L60 98 22 78V34z" opacity=".9"/><path d="M22 34l38 20 38-20M60 54v44" opacity=".9"/>
         <path d="M22 56l76-22v24L60 98z" fill="var(--section)" fill-opacity=".35" stroke="var(--section)"/>
       </svg>
       <div class="content">
-        <div class="eyebrow">${allDone ? 'Курс пройден' : done ? 'Продолжим' : 'Первый урок'}</div>
+        <div class="eyebrow">${t(allDone ? 'course.done' : done ? 'course.continue' : 'course.first')}</div>
         <h1>${esc(next.title)}</h1>
         <p>${esc(next.module.title)}</p>
       </div>
-      <button class="btn" id="startNext">${allDone ? 'Повторить' : done ? 'Продолжить' : 'Начать'}</button>
+      <button class="btn" id="startNext">${t(allDone ? 'course.repeat' : done ? 'course.go' : 'course.start')}</button>
       <div style="margin-top:14px" class="progress"><i style="width:${(done / allLessons.length) * 100}%"></i></div>
-      <div class="hint">${done} из ${allLessons.length} уроков</div>
+      <div class="hint">${t('course.count', { d: done, n: allLessons.length })}</div>
     </div>
-    <h2>Программа</h2>
+    <h2>${t('course.program')}</h2>
     ${MODULES.map((m) => {
       const d = m.lessons.filter((l) => progress.lessons[l.id]).length;
       return `
       <div class="card module">
         <div class="module-head">
           <div class="module-icon">${iconSvg(m.icon)}</div>
-          <div><div class="module-title">${esc(m.title)}</div><div class="module-sub">${d} / ${m.lessons.length} уроков</div></div>
+          <div><div class="module-title">${esc(m.title)}</div><div class="module-sub">${t('course.modCount', { d, n: m.lessons.length })}</div></div>
         </div>
         <div class="lessons">
           ${m.lessons.map((l, i) => `
@@ -206,6 +226,7 @@ function renderCourse() {
     }).join('')}
   `;
   $('#startNext', el).onclick = () => openLesson(next.id);
+  bindLangSwitch(el);
   el.querySelectorAll('[data-lesson]').forEach((b) => (b.onclick = () => openLesson(b.dataset.lesson)));
 }
 
@@ -218,7 +239,7 @@ function openLesson(id) {
   ov.hidden = false;
   ov.innerHTML = `
     <div class="lesson-head">
-      <button class="icon-btn" id="lessonClose" aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <button class="icon-btn" id="lessonClose" aria-label="${t('close')}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       <div class="progress"><i id="lessonBar" style="width:0"></i></div>
     </div>
     <div class="stage" id="lessonStage"></div>
@@ -308,18 +329,18 @@ function drawStepCard(feedback) {
     if (L.ci >= 0) body += consCardHtml(L.cons, L.ci);
   }
   if (step.type === 'number') {
-    body += `<input class="input" id="numInput" inputmode="text" placeholder="Например: 2√3 или 1,5" autocomplete="off" ${L.solved ? 'disabled' : ''}>
-             <div class="input-help">Корень можно ввести как √ или sqrt, дробь — через /</div>`;
+    body += `<input class="input" id="numInput" inputmode="text" placeholder="${t('l.placeholder')}" autocomplete="off" ${L.solved ? 'disabled' : ''}>
+             <div class="input-help">${t('l.inputHelp')}</div>`;
   }
   if (feedback) {
     body += `<div class="feedback ${feedback.ok ? 'good' : 'bad'}">${esc(feedback.text)}${feedback.ex ? `<span class="ex">${esc(feedback.ex)}</span>` : ''}</div>`;
   }
 
   let btn;
-  if (L.solved) btn = `<button class="btn ${step.type === 'theory' ? '' : 'good'}" id="nextBtn">${last ? 'Завершить урок' : 'Дальше'}</button>`;
-  else if (step.type === 'edges') btn = `<button class="btn" id="checkBtn" ${L.selected.size ? '' : 'disabled'}>Проверить</button>`;
-  else if (step.type === 'number') btn = `<button class="btn" id="checkBtn">Проверить</button>${L.tries >= 2 ? '<button class="btn ghost" id="revealBtn" style="margin-top:8px">Показать ответ</button>' : ''}`;
-  else if (step.type === 'construct') btn = `<button class="btn" id="consStep">${L.ci < 0 ? 'Показать первый шаг' : 'Следующий шаг'}</button>`;
+  if (L.solved) btn = `<button class="btn ${step.type === 'theory' ? '' : 'good'}" id="nextBtn">${last ? t('l.finish') : t('next')}</button>`;
+  else if (step.type === 'edges') btn = `<button class="btn" id="checkBtn" ${L.selected.size ? '' : 'disabled'}>${t('check')}</button>`;
+  else if (step.type === 'number') btn = `<button class="btn" id="checkBtn">${t('check')}</button>${L.tries >= 2 ? `<button class="btn ghost" id="revealBtn" style="margin-top:8px">${t('l.reveal')}</button>` : ''}`;
+  else if (step.type === 'construct') btn = `<button class="btn" id="consStep">${t(L.ci < 0 ? 'l.firstStep' : 'l.nextStep')}</button>`;
   else btn = '';
   card.innerHTML = body + btn;
 
@@ -336,7 +357,7 @@ function drawStepCard(feedback) {
   });
   $('#revealBtn', card)?.addEventListener('click', () => {
     L.solved = true;
-    drawStepCard({ ok: true, text: `Ответ: ${step.display}`, ex: step.explain });
+    drawStepCard({ ok: true, text: t('l.answer', { a: step.display }), ex: step.explain });
   });
   const inp = $('#numInput', card);
   if (inp) inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') lessonCheck(); });
@@ -372,18 +393,18 @@ function lessonPickPoint(ref) {
     haptic.err();
     L.picked.pop();
     L.viewer.setPickedPoints(L.picked);
-    return drawStepCard({ ok: false, text: 'Эти точки лежат на одной прямой — плоскость не определена.' });
+    return drawStepCard({ ok: false, text: t('l.collinear') });
   }
   const poly = sectionPolygon(f, pl);
   if (samePlane(f, L.picked, step.target)) {
     L.viewer.addPolygon(poly);
     L.solved = true;
     haptic.ok();
-    drawStepCard({ ok: true, text: `Верно! В сечении — ${classifyPolygon(poly)}.` });
+    drawStepCard({ ok: true, text: t('l.sectionOk', { p: classifyPolygon(poly) }) });
   } else {
     L.viewer.addPolygon(poly, getComputedStyle(document.documentElement).getPropertyValue('--bad').trim());
     haptic.err();
-    drawStepCard({ ok: false, text: 'Это другая плоскость. Нажми на точку, чтобы начать заново.' });
+    drawStepCard({ ok: false, text: t('l.otherPlane') });
   }
 }
 
@@ -393,10 +414,10 @@ function lessonChoose(i) {
   if (i === step.correct) {
     L.solved = true;
     haptic.ok();
-    drawStepCard({ ok: true, text: 'Верно!', ex: step.explain });
+    drawStepCard({ ok: true, text: t('l.right'), ex: step.explain });
   } else {
     haptic.err();
-    drawStepCard({ ok: false, text: 'Не совсем, попробуй ещё раз.' });
+    drawStepCard({ ok: false, text: t('l.tryAgain') });
   }
 }
 
@@ -412,14 +433,14 @@ function lessonCheck() {
     if (!wrong && !missing) {
       L.solved = true;
       haptic.ok();
-      drawStepCard({ ok: true, text: 'Верно!' });
+      drawStepCard({ ok: true, text: t('l.right') });
     } else {
       haptic.err();
       for (const k of [...L.selected]) if (!ans.has(k)) L.selected.delete(k);
       const parts = [];
-      if (wrong) parts.push(`лишних: ${wrong}`);
-      if (missing) parts.push(`не хватает: ${missing}`);
-      drawStepCard({ ok: false, text: `Почти. ${parts.join(', ')}.` });
+      if (wrong) parts.push(t('l.extra', { n: wrong }));
+      if (missing) parts.push(t('l.missing', { n: missing }));
+      drawStepCard({ ok: false, text: t('l.almost', { x: parts.join(', ') }) });
       L.viewer.setEdgeStates({ ...Object.fromEntries([...L.selected].map((k) => [k, 'selected'])), ...Object.fromEntries(Object.entries(states).filter(([, v]) => v === 'bad')) });
     }
   } else if (step.type === 'number') {
@@ -427,11 +448,11 @@ function lessonCheck() {
     if (answersMatch(val, step.value)) {
       L.solved = true;
       haptic.ok();
-      drawStepCard({ ok: true, text: `Верно! Ответ: ${step.display}`, ex: step.explain });
+      drawStepCard({ ok: true, text: t('l.rightAnswer', { a: step.display }), ex: step.explain });
     } else {
       L.tries++;
       haptic.err();
-      drawStepCard({ ok: false, text: val.trim() ? 'Неверно, попробуй ещё раз.' : 'Введи ответ.' });
+      drawStepCard({ ok: false, text: val.trim() ? t('l.wrong') : t('l.enter') });
       $('#numInput').value = val;
     }
   }
@@ -455,11 +476,11 @@ function nextStep() {
   $('#lessonCard').outerHTML = `
     <div class="done-screen"><div>
       <div class="big">🎉</div>
-      <h1>Урок пройден</h1>
+      <h1>${t('l.passed')}</h1>
       <p class="muted">${esc(L.lesson.title)}</p>
       <div style="display:grid;gap:10px;margin-top:20px;min-width:260px">
-        ${hasNext ? `<button class="btn" id="goNext">Следующий: ${esc(next.title)}</button>` : ''}
-        <button class="btn secondary" id="goHome">К программе</button>
+        ${hasNext ? `<button class="btn" id="goNext">${esc(t('l.nextLesson', { t: next.title }))}</button>` : ''}
+        <button class="btn secondary" id="goHome">${t('l.toProgram')}</button>
       </div>
     </div></div>`;
   $('#goHome').onclick = closeLesson;
@@ -468,7 +489,7 @@ function nextStep() {
 
 // ================= 3D-лаборатория =================
 const S = { figure: 'cube', params: {}, mode: 'section', picked: [], mids: false, viewer: null, showParams: false };
-const MODES = { section: { n: 3, title: 'Сечение' }, dist: { n: 2, title: 'Отрезок' }, pdist: { n: 4, title: 'До плоскости' } };
+const MODES = { section: { n: 3, title: t('lab.section') }, dist: { n: 2, title: t('lab.dist') }, pdist: { n: 4, title: t('lab.pdist') } };
 
 function renderSandbox() {
   const el = $('#tab-sandbox');
@@ -476,15 +497,15 @@ function renderSandbox() {
   if (!S.viewer) {
     el.innerHTML = `
       <div class="lab-top">
-        <div class="chips" id="figChips">${Object.entries(FIGURES).map(([k, f]) => `<button class="chip" data-fig="${k}">${f.name}</button>`).join('')}</div>
+        <div class="chips" id="figChips">${Object.entries(FIGURES).map(([k, f]) => `<button class="chip" data-fig="${k}">${t('fig.' + k, {}, f.name)}</button>`).join('')}</div>
         <div class="seg" id="modeSeg">${Object.entries(MODES).map(([k, m]) => `<button data-mode="${k}">${m.title}</button>`).join('')}</div>
       </div>
       <div class="stage" id="labStage">
         <div class="lab-tools">
-          <button class="tool" id="tMids" title="Середины рёбер"><svg viewBox="0 0 24 24"><path d="M4 20L20 4"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/></svg></button>
-          <button class="tool" id="tUndo" title="Отменить точку"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
-          <button class="tool" id="tView" title="Вид: обычный / сверху / спереди"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
-          <button class="tool" id="tParams" title="Размеры"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+          <button class="tool" id="tMids" title="${t('lab.mids')}"><svg viewBox="0 0 24 24"><path d="M4 20L20 4"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/></svg></button>
+          <button class="tool" id="tUndo" title="${t('lab.undo')}"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+          <button class="tool" id="tView" title="${t('lab.view')}"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+          <button class="tool" id="tParams" title="${t('lab.params')}"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
         </div>
       </div>
       <div class="sheet"><div class="grab"></div><div id="labInfo"></div></div>`;
@@ -518,7 +539,7 @@ function renderSandbox() {
       const order = ['iso', 'top', 'front'];
       const next = order[(order.indexOf(S.viewer.view || 'iso') + 1) % order.length];
       S.viewer.setView(next);
-      toast({ iso: 'Обычный вид', top: 'Вид сверху', front: 'Вид спереди' }[next]);
+      toast(t('view.' + next));
     };
     $('#tParams').onclick = () => { S.showParams = !S.showParams; labUpdate(); };
   }
@@ -549,7 +570,7 @@ function labPick(ref) {
     if (!planeFrom3(...S.picked.map((r) => resolvePoint(f, r)))) {
       haptic.err();
       S.picked.pop();
-      toast('Три точки на одной прямой не задают плоскость');
+      toast(t('lab.collinear'));
     }
   }
   labUpdate();
@@ -569,7 +590,7 @@ function labUpdate() {
 
   const n = MODES[S.mode].n;
   const pts = S.picked.map((r) => resolvePoint(f, r));
-  const slotNames = S.mode === 'pdist' ? ['', '', '', 'точка'] : [];
+  const slotNames = S.mode === 'pdist' ? ['', '', '', t('lab.point')] : [];
   let html = `<div class="slots">${Array.from({ length: n }, (_, i) => S.picked[i]
     ? `<span class="slot filled">${esc(sub1(names[i]))}</span>` : `<span class="slot">${slotNames[i] || '?'}</span>`).join('')}</div>`;
   const descr = S.picked.map((r, i) => (f.verts[r] ? '' : describePoint(f, pts[i], names[i]))).filter(Boolean);
@@ -587,21 +608,21 @@ function labUpdate() {
         v.addPolygon(poly);
         html += `<div class="result-title">${esc(cap(classifyPolygon(poly)))}</div>
           <div class="result">
-            <div class="stat"><b>${poly.length}</b><span>вершин</span></div>
-            <div class="stat"><b>${niceNumber(polygonArea(poly))}</b><span>площадь</span></div>
-            <div class="stat"><b>${niceNumber(polygonPerimeter(poly))}</b><span>периметр</span></div>
+            <div class="stat"><b>${poly.length}</b><span>${t('lab.vertices')}</span></div>
+            <div class="stat"><b>${niceNumber(polygonArea(poly))}</b><span>${t('lab.area')}</span></div>
+            <div class="stat"><b>${niceNumber(polygonPerimeter(poly))}</b><span>${t('lab.perimeter')}</span></div>
           </div>
-          <button class="btn secondary" id="consOpen" style="margin-top:12px">Построение по шагам</button>
-          <div class="hint">Оранжевые точки можно тянуть вдоль рёбер и перетаскивать на соседние — сечение пересчитается.</div>`;
+          <button class="btn secondary" id="consOpen" style="margin-top:12px">${t('lab.consOpen')}</button>
+          <div class="hint">${t('lab.dragHint')}</div>`;
       }
     } else {
-      html += `<div class="hint">Нажми на три точки — построим сечение. ${S.mids ? '' : 'Середины рёбер включаются кнопкой справа.'}</div>`;
+      html += `<div class="hint">${t('lab.pick3')} ${S.mids ? '' : t('lab.midsHint')}</div>`;
     }
   } else if (S.mode === 'dist') {
     if (pts.length === 2) {
       v.addSegment(pts[0], pts[1]);
-      html += `<div class="result"><div class="stat" style="grid-column:1/-1"><b>${niceNumber(vec.dist(pts[0], pts[1]))}</b><span>длина отрезка ${esc(sub1(names[0]))}${esc(sub1(names[1]))}</span></div></div>`;
-    } else html += '<div class="hint">Выбери две точки — покажем расстояние между ними.</div>';
+      html += `<div class="result"><div class="stat" style="grid-column:1/-1"><b>${niceNumber(vec.dist(pts[0], pts[1]))}</b><span>${esc(t('lab.segLen', { s: sub1(names[0]) + sub1(names[1]) }))}</span></div></div>`;
+    } else html += `<div class="hint">${t('lab.pick2')}</div>`;
   } else if (S.mode === 'pdist') {
     if (pts.length >= 3) {
       const pl = planeFrom3(pts[0], pts[1], pts[2]);
@@ -612,15 +633,15 @@ function labUpdate() {
         const foot = vec.sub(P, vec.mul(pl.n, dd));
         v.addSegment(P, foot, { dashed: true });
         v.addPoint(foot, 'H');
-        html += `<div class="result"><div class="stat" style="grid-column:1/-1"><b>${niceNumber(Math.abs(dd))}</b><span>расстояние от ${esc(sub1(names[3]))} до плоскости</span></div></div>`;
-      } else html += '<div class="hint">Теперь выбери точку, от которой мерить расстояние.</div>';
-    } else html += '<div class="hint">Три точки задают плоскость, четвёртая — точку.</div>';
+        html += `<div class="result"><div class="stat" style="grid-column:1/-1"><b>${niceNumber(Math.abs(dd))}</b><span>${esc(t('lab.distTo', { p: sub1(names[3]) }))}</span></div></div>`;
+      } else html += `<div class="hint">${t('lab.pickPoint')}</div>`;
+    } else html += `<div class="hint">${t('lab.pick4')}</div>`;
   }
 
   if (S.showParams) {
     const def = FIGURES[S.figure];
     html += `<div class="params">${Object.keys(def.params).map((k) => `
-      <label class="param"><span>${def.labels[k]}</span><b id="pv-${k}">${f.params[k]}</b>
+      <label class="param"><span>${t('lbl.' + def.labels[k], {}, def.labels[k])}</span><b id="pv-${k}">${f.params[k]}</b>
       <input type="range" min="1" max="12" step="1" value="${f.params[k]}" data-param="${k}"></label>`).join('')}</div>`;
   }
   $('#labInfo').innerHTML = html;
@@ -639,22 +660,22 @@ function labUpdate() {
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 // ================= ЕГЭ =================
-const E = { filter: 'Все', open: null, viewer: null };
+const E = { filter: 'all', open: null, viewer: null };
 
 function renderEge() {
   const el = $('#tab-ege');
   if (E.open) return renderProblem();
-  const levels = ['Все', 'База', 'Средний', 'Сложный'];
-  const list = PROBLEMS.filter((p) => E.filter === 'Все' || p.level === E.filter);
+  const levels = ['all', 'base', 'mid', 'hard'];
+  const list = PROBLEMS.filter((p) => E.filter === 'all' || p.level === E.filter);
   const solved = PROBLEMS.filter((p) => progress.problems[p.id]).length;
   el.innerHTML = `
-    <h1>Задание 14</h1>
-    <p class="muted" style="margin:0 0 14px">Стереометрия из профильного ЕГЭ: пункт а) — доказательство, б) — вычисление. Решено ${solved} из ${PROBLEMS.length}.</p>
-    <div class="chips">${levels.map((l) => `<button class="chip ${E.filter === l ? 'active' : ''}" data-level="${l}">${l}</button>`).join('')}</div>
+    <h1>${t('ege.title')}</h1>
+    <p class="muted" style="margin:0 0 14px">${t('ege.sub', { s: solved, n: PROBLEMS.length })}</p>
+    <div class="chips">${levels.map((l) => `<button class="chip ${E.filter === l ? 'active' : ''}" data-level="${l}">${t('ege.' + l)}</button>`).join('')}</div>
     ${list.map((p, i) => `
       <button class="card problem" data-p="${p.id}">
-        <div class="row"><b>Задача ${PROBLEMS.indexOf(p) + 1}</b>
-          ${progress.problems[p.id] ? '<span class="badge good">Решено</span>' : `<span class="badge">${p.level}</span>`}</div>
+        <div class="row"><b>${t('ege.problem', { n: PROBLEMS.indexOf(p) + 1 })}</b>
+          ${progress.problems[p.id] ? `<span class="badge good">${t('ege.solved')}</span>` : `<span class="badge">${t('ege.' + p.level)}</span>`}</div>
         <p>${esc(p.text)}</p>
       </button>`).join('')}`;
   el.querySelectorAll('[data-level]').forEach((b) => (b.onclick = () => { E.filter = b.dataset.level; renderEge(); }));
@@ -675,19 +696,19 @@ function renderProblem() {
   if (E.viewer) { viewers.delete(E.viewer); E.viewer.dispose(); E.viewer = null; }
   el.innerHTML = `
     <div class="pdetail">
-      <button class="back-link" id="pBack">‹ Все задачи</button>
-      <h1>Задача ${num}</h1>
+      <button class="back-link" id="pBack">${t('ege.allProblems')}</button>
+      <h1>${t('ege.problem', { n: num })}</h1>
       <p>${esc(p.text)}</p>
       <div class="part"><b>а)</b> ${esc(p.a)}</div>
       <div class="part"><b>б)</b> ${esc(p.b)}</div>
       <div class="stage-wrap"><div class="stage" id="pStage"></div></div>
       ${p.scene.plane ? '<div class="card" id="pCons" style="margin-bottom:12px"></div>' : ''}
       <div class="card">
-        <div style="font-weight:700;margin-bottom:8px">Ответ к пункту б)</div>
-        <input class="input" id="pInput" placeholder="Например: 4√6" autocomplete="off">
+        <div style="font-weight:700;margin-bottom:8px">${t('ege.answerB')}</div>
+        <input class="input" id="pInput" placeholder="${t('ege.placeholder')}" autocomplete="off">
         ${E.feedback ? `<div class="feedback ${E.feedback.ok ? 'good' : 'bad'}">${esc(E.feedback.text)}</div>` : ''}
-        <button class="btn" id="pCheck">Проверить</button>
-        <button class="btn ghost" id="pSol" style="margin-top:8px">${E.steps ? (E.steps < p.solution.length ? 'Следующий шаг решения' : 'Решение показано') : 'Показать решение по шагам'}</button>
+        <button class="btn" id="pCheck">${t('check')}</button>
+        <button class="btn ghost" id="pSol" style="margin-top:8px">${t(E.steps ? (E.steps < p.solution.length ? 'ege.solNext' : 'ege.solShown') : 'ege.solShow')}</button>
         <div class="solution">${p.solution.slice(0, E.steps).map((s) => `<div class="s">${esc(s)}</div>`).join('')}</div>
       </div>
     </div>`;
@@ -699,7 +720,7 @@ function renderProblem() {
     const box = $('#pCons');
     const draw = () => {
       if (E.ci == null) {
-        box.innerHTML = '<div style="font-weight:700">Построение сечения</div><p class="hint" style="margin:4px 0 10px">Пошагово, с правилом на каждом шаге — прямо на 3D-модели.</p><button class="btn secondary" id="pcOpen">Построить по шагам</button>';
+        box.innerHTML = `<div style="font-weight:700">${t('ege.consTitle')}</div><p class="hint" style="margin:4px 0 10px">${t('ege.consSub')}</p><button class="btn secondary" id="pcOpen">${t('ege.consBtn')}</button>`;
         $('#pcOpen').onclick = () => { E.ci = 0; draw(); };
         return;
       }
@@ -724,13 +745,13 @@ function renderProblem() {
     E.lastInput = inp.value;
     if (answersMatch(inp.value, p.value)) {
       haptic.ok();
-      E.feedback = { ok: true, text: `Верно! Ответ: ${p.display}` };
+      E.feedback = { ok: true, text: t('l.rightAnswer', { a: p.display }) };
       progress.problems[p.id] = true;
       markActiveToday();
       saveProgress();
     } else {
       haptic.err();
-      E.feedback = { ok: false, text: inp.value.trim() ? 'Неверно. Покрути фигуру или открой решение.' : 'Введи ответ.' };
+      E.feedback = { ok: false, text: inp.value.trim() ? t('ege.wrong') : t('l.enter') };
     }
     renderProblem();
   };
@@ -743,40 +764,42 @@ function renderProblem() {
 function renderProfile() {
   const el = $('#tab-profile');
   const u = tg?.initDataUnsafe?.user;
-  const name = u ? [u.first_name, u.last_name].filter(Boolean).join(' ') : 'Гость';
+  const name = u ? [u.first_name, u.last_name].filter(Boolean).join(' ') : t('p.guest');
   const lessonsDone = allLessons.filter((l) => progress.lessons[l.id]).length;
   const probDone = PROBLEMS.filter((p) => progress.problems[p.id]).length;
   el.innerHTML = `
     <div class="card" style="display:flex;gap:14px;align-items:center">
       <div class="avatar">${u?.photo_url ? `<img src="${esc(u.photo_url)}" alt="">` : esc(name.charAt(0))}</div>
       <div><div style="font-weight:800;font-size:19px">${esc(name)}</div>
-      <div class="muted" style="font-size:14px">${u?.username ? '@' + esc(u.username) : inTelegram ? '' : 'Открыто вне Telegram'}</div></div>
+      <div class="muted" style="font-size:14px">${u?.username ? '@' + esc(u.username) : inTelegram ? '' : t('p.outside')}</div></div>
     </div>
     <div class="stats">
-      <div class="stat"><b>${lessonsDone}/${allLessons.length}</b><span>уроков</span></div>
-      <div class="stat"><b>${probDone}/${PROBLEMS.length}</b><span>задач ЕГЭ</span></div>
-      <div class="stat"><b>${streak()} 🔥</b><span>дней подряд</span></div>
+      <div class="stat"><b>${lessonsDone}/${allLessons.length}</b><span>${t('p.lessons')}</span></div>
+      <div class="stat"><b>${probDone}/${PROBLEMS.length}</b><span>${t('p.problems')}</span></div>
+      <div class="stat"><b>${streak()} 🔥</b><span>${t('p.streak')}</span></div>
     </div>
-    <h2>По темам</h2>
+    <h2>${t('p.byTopic')}</h2>
     <div class="card mod-progress">
       ${MODULES.map((m) => {
         const d = m.lessons.filter((l) => progress.lessons[l.id]).length;
         return `<div class="r"><span>${esc(m.title)}</span><span class="muted">${d}/${m.lessons.length}</span><div class="progress"><i style="width:${(d / m.lessons.length) * 100}%"></i></div></div>`;
       }).join('')}
     </div>
-    <h2>Настройки</h2>
-    <button class="btn ghost" id="resetBtn">Сбросить прогресс</button>
-    <p class="hint">Прогресс хранится в облаке Telegram и доступен на всех твоих устройствах.</p>`;
+    <h2>${t('p.settings')}</h2>
+    <div class="card"><div style="font-weight:700;margin-bottom:10px">${t('p.language')}</div>${langSwitchHtml()}</div>
+    <button class="btn ghost" id="resetBtn">${t('p.reset')}</button>
+    <p class="hint">${t('p.cloud')}</p>`;
+  bindLangSwitch(el);
   $('#resetBtn').onclick = () => {
     const doReset = (ok) => {
       if (!ok) return;
       progress = { lessons: {}, problems: {}, days: [] };
       saveProgress();
       renderProfile();
-      toast('Прогресс сброшен');
+      toast(t('p.resetDone'));
     };
-    if (tg && versionAtLeast('6.2')) tg.showConfirm('Сбросить весь прогресс?', doReset);
-    else doReset(confirm('Сбросить весь прогресс?'));
+    if (tg && versionAtLeast('6.2')) tg.showConfirm(t('p.resetConfirm'), doReset);
+    else doReset(confirm(t('p.resetConfirm')));
   };
 }
 
